@@ -6,7 +6,7 @@
 # build-<nome-da-branch-sem-prefixo-feature/> apontando para o commit resultante
 # do merge na dev.
 
-name: "Workflow 3 - Marcação da Configuração Integrada"
+name: "Workflow 3 - Tag Automatica"
 
 on:
   pull_request:
