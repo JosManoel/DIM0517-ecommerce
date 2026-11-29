@@ -129,7 +129,6 @@ Em caso de erro, a resposta traz `{"erro": "<mensagem>"}`:
 | Situação | Status |
 | --- | --- |
 | Dado ausente ou inválido | 400 |
-| Estoque insuficiente | 400 |
 | Produto não encontrado | 404 |
 | Produto já cadastrado | 409 |
 
