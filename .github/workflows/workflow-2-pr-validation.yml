@@ -1,0 +1,52 @@
+# Workflow 2 - Validação do Pull Request (antes do merge)
+#
+# Roda a cada pull request com destino à dev: na abertura, a cada novo
+# commit enviado ao PR e na reabertura.
+# Por padrão, o evento pull_request faz o checkout do commit virtual de
+# merge (refs/pull/<número>/merge): o resultado do merge da branch de
+# origem com a dev, ainda sem o merge ser realizado.
+# Resolve as dependências, faz o build (checagem sintática) e executa os
+# testes unitários. Se qualquer etapa falhar, o workflow falha.
+
+name: "Workflow 2 - Validação do Pull Request"
+
+on:
+  pull_request:
+    branches:
+      - dev
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Build e testes
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Baixar o resultado do merge com a dev
+        uses: actions/checkout@v7
+
+      - name: Mostrar o commit testado
+        run: git log -1 --pretty=format:"%h %s (pais %p)"
+
+      - name: Configurar o Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Resolver as dependências
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Build (checagem sintática)
+        # Compila todos os arquivos .py; termina com erro se algum tiver erro de sintaxe.
+        run: python -m compileall -q src tests
+
+      - name: Executar os testes unitários
+        # Termina com erro se qualquer teste falhar.
+        run: python -m unittest discover -s tests -t . -v
