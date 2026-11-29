@@ -3,7 +3,6 @@ from decimal import Decimal
 
 from src.service import (
     InMemoryProductRepository,
-    InsufficientStockError,
     InvalidDataError,
     Product,
     ProductNotFoundError,
@@ -31,16 +30,15 @@ class RemoveStockTest(unittest.TestCase):
 
         self.assertEqual(result.estoque, 0)
 
-    def test_raises_and_preserves_stock_when_stock_is_insufficient(self):
+    def test_allows_removing_more_than_available_leaving_negative_stock(self):
         self.repository.add(Product(codigo=123, preco=Decimal("59.90"), estoque=5))
 
-        with self.assertRaises(InsufficientStockError) as ctx:
-            self.service.remove_stock(123, 10)
+        result = self.service.remove_stock(123, 10)
 
-        self.assertEqual(ctx.exception.codigo, 123)
-        self.assertEqual(ctx.exception.disponivel, 5)
-        self.assertEqual(ctx.exception.solicitado, 10)
-        self.assertEqual(self.repository.get(123).estoque, 5)
+        self.assertIsInstance(result, Product)
+        self.assertEqual(result.codigo, 123)
+        self.assertEqual(result.estoque, -5)
+        self.assertEqual(self.repository.get(123).estoque, -5)
 
     def test_raises_when_product_does_not_exist(self):
         with self.assertRaises(ProductNotFoundError):

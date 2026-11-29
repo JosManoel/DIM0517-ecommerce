@@ -81,13 +81,23 @@ class SaleRouteTest(unittest.TestCase):
         self.assertEqual(response.status_code, 404)
         self.assertEqual(self.stocks(), (15, 8))
 
-    def test_insufficient_stock_returns_400_and_keeps_stock(self):
+    def test_allows_sale_above_stock_leaving_negative_stock(self):
         response = self.sell(
-            [{"codigo": 123, "quantidade": 2}, {"codigo": 456, "quantidade": 9}]
+            [{"codigo": 123, "quantidade": 2}, {"codigo": 456, "quantidade": 10}]
         )
 
-        self.assertEqual(response.status_code, 400)
-        self.assertEqual(self.stocks(), (15, 8))
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(
+            response.get_json(),
+            {
+                "total": 818.80,
+                "itens": [
+                    {"codigo": 123, "quantidade": 2, "subtotal": 119.80, "estoque": 13},
+                    {"codigo": 456, "quantidade": 10, "subtotal": 699.00, "estoque": -2},
+                ],
+            },
+        )
+        self.assertEqual(self.stocks(), (13, -2))
 
 
 if __name__ == "__main__":
