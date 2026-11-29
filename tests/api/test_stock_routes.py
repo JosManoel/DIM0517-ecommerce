@@ -79,11 +79,12 @@ class RemoveStockRouteTest(_StockMovementRouteMixin, unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.get_json(), {"codigo": 123, "estoque": 0})
 
-    def test_insufficient_stock_returns_400_and_preserves_stock(self):
-        response = self.client.put(self._url(123), json={"quantidade": 16})
+    def test_allows_removing_more_than_stock_leaving_negative_stock(self):
+        response = self.client.put(self._url(123), json={"quantidade": 20})
 
-        self.assertEqual(response.status_code, 400)
-        self.assertEqual(self.repository.get(123).estoque, 15)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json(), {"codigo": 123, "estoque": -5})
+        self.assertEqual(self.repository.get(123).estoque, -5)
 
 
 if __name__ == "__main__":
