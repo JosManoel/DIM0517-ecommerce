@@ -1,0 +1,83 @@
+# Workflow 4 - Validação de Release Candidate
+#
+# Dispara no push de tags no formato rc-X.Y.Z (ex.: rc-1.0.0, rc-1.0.1).
+# 1. Verifica que o commit da tag pertence a uma branch release/**.
+# 2. Resolve as dependências, faz o build e executa os testes unitários
+#    (os mesmos passos do Workflow 2).
+# 3. Executa a análise estática (pylint) e publica a saída como o artefato
+#    quality-<tag>.txt, mesmo que a ferramenta aponte problemas.
+# O workflow só falha se a validação da branch, as dependências, o build
+# ou os testes falharem.
+
+name: "Workflow 4 - Validação de Release Candidate"
+
+on:
+  push:
+    tags:
+      - "rc-[0-9]+.[0-9]+.[0-9]+"
+
+permissions:
+  contents: read
+
+jobs:
+  validate-rc:
+    name: Validar release candidate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    env:
+      TAG_NAME: ${{ github.ref_name }}
+
+    steps:
+      - name: Baixar o código com todo o histórico
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Verificar que a tag aponta para um commit de uma branch release/**
+        run: |
+          echo "Tag: $TAG_NAME"
+          echo "Commit: $GITHUB_SHA"
+          echo "Branches remotas que contêm o commit:"
+          git branch -r --contains "$GITHUB_SHA"
+          if git branch -r --contains "$GITHUB_SHA" | grep -Eq '^[[:space:]]*origin/release/'; then
+            echo "OK: o commit pertence a uma branch release/**"
+          else
+            echo "ERRO: a tag $TAG_NAME não aponta para um commit de uma branch release/**"
+            exit 1
+          fi
+
+      - name: Configurar o Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Resolver as dependências
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Build (checagem sintática)
+        # Compila todos os arquivos .py; termina com erro se algum tiver erro de sintaxe.
+        run: python -m compileall -q src tests
+
+      - name: Executar os testes unitários
+        # Termina com erro se qualquer teste falhar.
+        run: python -m unittest discover -s tests -t . -v
+
+      - name: Análise estática de qualidade (pylint)
+        # --exit-zero: o pylint aponta os problemas sem derrubar o workflow.
+        run: |
+          python -m pip install pylint
+          python -m pylint --recursive=y --exit-zero src tests > "quality-${TAG_NAME}.txt" 2>&1
+          cat "quality-${TAG_NAME}.txt"
+
+      - name: Publicar o artefato de qualidade
+        # always(): publica o artefato mesmo que um passo anterior tenha falhado.
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-${{ github.ref_name }}.txt
+          path: quality-${{ github.ref_name }}.txt
+          if-no-files-found: warn
