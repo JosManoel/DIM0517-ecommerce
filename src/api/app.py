@@ -41,10 +41,10 @@ def _parse_codigo(codigo: str) -> int:
     Com <int:codigo> na rota, o Flask responderia 404 em vez de 400
     quando o código não fosse numérico.
     """
-    try:
-        return int(codigo)
-    except ValueError:
-        raise InvalidDataError("O código do produto deve ser um número inteiro") from None
+    digits = codigo.removeprefix("-")
+    if not digits or not (digits.isascii() and digits.isdigit()):
+        raise InvalidDataError("O código do produto deve ser um número inteiro")
+    return int(codigo)
 
 
 def _product_to_json(product) -> dict:
