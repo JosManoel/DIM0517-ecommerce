@@ -1,17 +1,38 @@
-"""Entidade Produto da camada de serviço."""
+"""Entidades Produto e Produto Destaque da camada de serviço."""
 
 from dataclasses import dataclass
 from decimal import Decimal
+
+# Tipos de produto aceitos no cadastro (versão 1.1).
+TIPO_NORMAL = "NORMAL"
+TIPO_DESTAQUE = "DESTAQUE"
+
+# Pontuação de popularidade de um produto destaque recém-cadastrado.
+POPULARIDADE_INICIAL = 10
 
 
 @dataclass
 class Product:
     """Produto da loja.
 
-    Tem apenas os atributos exigidos pela especificação: código, preço e estoque.
-    Os nomes dos atributos seguem os campos da API (codigo, preco, estoque).
+    Os atributos são código, preço e estoque, com os mesmos nomes dos campos da API.
+    O tipo é fixo para cada classe e não é um campo do produto.
     """
+
+    tipo = TIPO_NORMAL
 
     codigo: int
     preco: Decimal
     estoque: int = 0
+
+
+@dataclass
+class FeaturedProduct(Product):
+    """Produto destaque: além dos atributos do produto, tem uma pontuação de popularidade.
+
+    Começa com 10 pontos e ganha 1 ponto a cada 10 unidades vendidas.
+    """
+
+    tipo = TIPO_DESTAQUE
+
+    popularidade: int = POPULARIDADE_INICIAL
