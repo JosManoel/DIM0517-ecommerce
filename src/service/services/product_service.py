@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from ..exceptions import InsufficientStockError
 from ..models.product import Product
 from ..models.sale import Sale, SaleItem
 from ..repositories.product_repository import InMemoryProductRepository
@@ -55,15 +56,16 @@ class ProductService:
     def remove_stock(self, codigo, quantidade) -> Product:
         """Saída de Estoque: subtrai uma quantidade do estoque do produto.
 
-        Lança InvalidDataError se o código ou a quantidade forem inválidos e
-        ProductNotFoundError se o produto não estiver cadastrado.
+        Lança InvalidDataError se o código ou a quantidade forem inválidos,
+        ProductNotFoundError se o produto não estiver cadastrado e
+        InsufficientStockError se a quantidade for maior que o estoque.
         Em qualquer caso de erro, nada é alterado.
-
-        *Saídas maiores que o saldo atual são aceitas e deixam o estoque negativo.
         """
         codigo = validate_codigo(codigo)
         quantidade = validate_quantidade(quantidade)
         product = self._repository.get(codigo)
+        if quantidade > product.estoque:
+            raise InsufficientStockError(codigo, product.estoque, quantidade)
         product.estoque -= quantidade
         return product
 
@@ -72,11 +74,11 @@ class ProductService:
 
         Recebe uma lista de dicionários com codigo e quantidade.
 
-        *Códigos repetidos são aceitos
-        *Saídas maiores que o saldo deixam o estoque negativo.
+        *Códigos repetidos são aceitos, e o estoque é conferido pela soma das quantidades.
 
-        Lança InvalidDataError se a lista ou algum item for inválido e
-        ProductNotFoundError se algum produto não estiver cadastrado.
+        Lança InvalidDataError se a lista ou algum item for inválido,
+        ProductNotFoundError se algum produto não estiver cadastrado e
+        InsufficientStockError se faltar estoque para algum produto.
         Em qualquer caso de erro, nada é alterado.
         """
         pares = validate_itens(itens)
@@ -86,6 +88,9 @@ class ProductService:
             solicitado[codigo] = solicitado.get(codigo, 0) + quantidade
 
         products = {codigo: self._repository.get(codigo) for codigo in solicitado}
+        for codigo, quantidade in solicitado.items():
+            if quantidade > products[codigo].estoque:
+                raise InsufficientStockError(codigo, products[codigo].estoque, quantidade)
 
         sale_items = tuple(
             SaleItem(
