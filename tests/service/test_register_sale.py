@@ -3,6 +3,7 @@ from decimal import Decimal
 
 from src.service import (
     InMemoryProductRepository,
+    InsufficientStockError,
     InvalidDataError,
     Product,
     ProductNotFoundError,
@@ -52,27 +53,21 @@ class RegisterSaleTest(unittest.TestCase):
         self.assertEqual(sale.total, Decimal("898.50"))
         self.assertEqual(self.repository.get(123).estoque, 0)
 
-    def test_allows_selling_more_than_available_leaving_negative_stock(self):
-        sale = self.service.register_sale(
-            [{"codigo": 123, "quantidade": 2}, {"codigo": 456, "quantidade": 10}]
-        )
+    def test_raises_and_preserves_all_stock_when_one_item_exceeds_stock(self):
+        with self.assertRaises(InsufficientStockError):
+            self.service.register_sale(
+                [{"codigo": 123, "quantidade": 2}, {"codigo": 456, "quantidade": 10}]
+            )
 
-        self.assertEqual(sale.total, Decimal("818.80"))
-        self.assertEqual(
-            [(i.codigo, i.quantidade, i.subtotal, i.estoque) for i in sale.itens],
-            [(123, 2, Decimal("119.80"), 13), (456, 10, Decimal("699.00"), -2)],
-        )
-        self.assertEqual(self.repository.get(123).estoque, 13)
-        self.assertEqual(self.repository.get(456).estoque, -2)
+        self.assert_stock_unchanged()
 
-    def test_allows_repeated_codigo_exceeding_stock_leaving_negative_stock(self):
-        sale = self.service.register_sale(
-            [{"codigo": 123, "quantidade": 10}, {"codigo": 123, "quantidade": 6}]
-        )
+    def test_raises_when_repeated_codigo_exceeds_stock(self):
+        with self.assertRaises(InsufficientStockError):
+            self.service.register_sale(
+                [{"codigo": 123, "quantidade": 10}, {"codigo": 123, "quantidade": 6}]
+            )
 
-        self.assertEqual([i.estoque for i in sale.itens], [-1, -1])
-        self.assertEqual(sale.total, Decimal("958.40"))
-        self.assertEqual(self.repository.get(123).estoque, -1)
+        self.assert_stock_unchanged()
 
     def test_preserves_all_stock_when_one_product_does_not_exist(self):
         with self.assertRaises(ProductNotFoundError):

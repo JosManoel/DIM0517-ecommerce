@@ -23,7 +23,7 @@ ERROR_STATUS = {
     InvalidDataError: 400,
     ProductNotFoundError: 404,
     ProductAlreadyExistsError: 409,
-    InsufficientStockError: 400,
+    InsufficientStockError: 409,
 }
 
 

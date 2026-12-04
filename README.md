@@ -131,6 +131,7 @@ Em caso de erro, a resposta traz `{"erro": "<mensagem>"}`:
 | Dado ausente ou inválido | 400 |
 | Produto não encontrado | 404 |
 | Produto já cadastrado | 409 |
+| Estoque insuficiente na saída ou na venda | 409 |
 
 <hr>
 
