@@ -8,6 +8,8 @@ from decimal import Decimal
 
 from .exceptions import InvalidDataError
 
+from .models.product import TIPO_NORMAL, TIPOS_ACEITOS
+
 
 def _validate_positive_int(value, invalid_prefix: str, non_positive_subject: str) -> int:
     """Aceita só inteiro maior que zero. bool é rejeitado (em Python, True é um int)."""
@@ -54,3 +56,12 @@ def validate_itens(itens) -> list[tuple[int, int]]:
             raise InvalidDataError(f"Item inválido: {item!r}. Informe codigo e quantidade.")
         pares.append((validate_codigo(item.get("codigo")), validate_quantidade(item.get("quantidade"))))
     return pares
+
+
+def validate_tipo(tipo) -> str:
+    """Aceita um dos tipos de produto conhecidos. Sem tipo (None), o produto é NORMAL."""
+    if tipo is None:
+        return TIPO_NORMAL
+    if not isinstance(tipo, str) or tipo not in TIPOS_ACEITOS:
+        raise InvalidDataError(f"Tipo inválido: {tipo!r}. Use um de: {', '.join(TIPOS_ACEITOS)}.")
+    return tipo

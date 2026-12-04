@@ -10,6 +10,11 @@ TIPO_DESTAQUE = "DESTAQUE"
 # Pontuação de popularidade de um produto destaque recém-cadastrado.
 POPULARIDADE_INICIAL = 10
 
+# Unidades vendidas de um produto destaque para ganhar 1 ponto de popularidade.
+UNIDADES_POR_PONTO = 10
+
+# Tipos aceitos no cadastro. O tipo IMPORTADO entra na issue #43.
+TIPOS_ACEITOS = (TIPO_NORMAL, TIPO_DESTAQUE)
 
 @dataclass
 class Product:
