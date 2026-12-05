@@ -1,9 +1,16 @@
 from __future__ import annotations
 
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from ..exceptions import InsufficientStockError
-from ..models.product import TIPO_DESTAQUE, UNIDADES_POR_PONTO, FeaturedProduct, Product
+from ..models.product import (
+    TIPO_DESTAQUE,
+    TIPO_IMPORTADO,
+    UNIDADES_POR_PONTO,
+    FeaturedProduct,
+    ImportedProduct,
+    Product,
+)
 from ..models.sale import Sale, SaleItem
 from ..repositories.product_repository import InMemoryProductRepository
 from ..validators import (
@@ -11,6 +18,7 @@ from ..validators import (
     validate_itens,
     validate_preco,
     validate_quantidade,
+    validate_taxa,
     validate_tipo,
 )
 
@@ -28,7 +36,7 @@ class ProductService:
         """Cadastrar Produto: registra um produto novo com estoque 0.
 
         O tipo é opcional: sem ele, o produto é NORMAL. O DESTAQUE começa com
-        10 pontos de popularidade.
+        10 pontos de popularidade. O IMPORTADO tem os mesmos atributos do NORMAL.
 
         Lança InvalidDataError se o código, o preço ou o tipo forem inválidos e
         ProductAlreadyExistsError se o código já estiver cadastrado.
@@ -39,6 +47,8 @@ class ProductService:
         tipo = validate_tipo(tipo)
         if tipo == TIPO_DESTAQUE:
             product = FeaturedProduct(codigo=codigo, preco=preco, estoque=0)
+        elif tipo == TIPO_IMPORTADO:
+            product = ImportedProduct(codigo=codigo, preco=preco, estoque=0)
         else:
             product = Product(codigo=codigo, preco=preco, estoque=0)
         self._repository.add(product)
@@ -123,3 +133,27 @@ class ProductService:
             if isinstance(product, FeaturedProduct):
                 product.popularidade += quantidade // UNIDADES_POR_PONTO
         return sale
+
+    def adjust_imported_prices(self, taxa) -> list[Product]:
+        """Reajuste: aplica a taxa percentual ao preço de todos os produtos importados.
+
+        O novo preço é arredondado em duas casas (200,00 com taxa 10,5 = 221,00).
+        Produtos NORMAL e DESTAQUE não são alterados. Devolve os importados com os
+        novos preços (lista vazia se não houver nenhum).
+
+        Lança InvalidDataError se a taxa for ausente, não numérica ou menor que -100.
+        Nesse caso, nenhum preço é alterado.
+        """
+        taxa = validate_taxa(taxa)
+        importados = [
+            product for product in self._repository.list_all() if isinstance(product, ImportedProduct)
+        ]
+        novos_precos = [
+            (product.preco * (Decimal(100) + taxa) / Decimal(100)).quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP
+            )
+            for product in importados
+        ]
+        for product, novo_preco in zip(importados, novos_precos):
+            product.preco = novo_preco
+        return importados
