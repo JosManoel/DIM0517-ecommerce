@@ -7,7 +7,7 @@ from .exceptions import (
     ProductAlreadyExistsError,
     ProductNotFoundError,
 )
-from .models.product import Product
+from .models.product import FeaturedProduct, Product
 from .models.sale import Sale, SaleItem
 from .repositories.product_repository import InMemoryProductRepository
 from .services.product_service import ProductService
@@ -23,4 +23,5 @@ __all__ = [
     "SaleItem",
     "InMemoryProductRepository",
     "ProductService",
+    "FeaturedProduct",
 ]

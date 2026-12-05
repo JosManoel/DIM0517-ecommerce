@@ -3,10 +3,16 @@ from __future__ import annotations
 from decimal import Decimal
 
 from ..exceptions import InsufficientStockError
-from ..models.product import Product
+from ..models.product import TIPO_DESTAQUE, UNIDADES_POR_PONTO, FeaturedProduct, Product
 from ..models.sale import Sale, SaleItem
 from ..repositories.product_repository import InMemoryProductRepository
-from ..validators import validate_codigo, validate_itens, validate_preco, validate_quantidade
+from ..validators import (
+    validate_codigo,
+    validate_itens,
+    validate_preco,
+    validate_quantidade,
+    validate_tipo,
+)
 
 
 class ProductService:
@@ -18,16 +24,23 @@ class ProductService:
     def __init__(self, repository: InMemoryProductRepository | None = None) -> None:
         self._repository = repository if repository is not None else InMemoryProductRepository()
 
-    def register_product(self, codigo, preco) -> Product:
+    def register_product(self, codigo, preco, tipo=None) -> Product:
         """Cadastrar Produto: registra um produto novo com estoque 0.
 
-        Lança InvalidDataError se o código ou o preço forem inválidos e
+        O tipo é opcional: sem ele, o produto é NORMAL. O DESTAQUE começa com
+        10 pontos de popularidade.
+
+        Lança InvalidDataError se o código, o preço ou o tipo forem inválidos e
         ProductAlreadyExistsError se o código já estiver cadastrado.
         Nos dois casos, nada é alterado.
         """
         codigo = validate_codigo(codigo)
         preco = validate_preco(preco)
-        product = Product(codigo=codigo, preco=preco, estoque=0)
+        tipo = validate_tipo(tipo)
+        if tipo == TIPO_DESTAQUE:
+            product = FeaturedProduct(codigo=codigo, preco=preco, estoque=0)
+        else:
+            product = Product(codigo=codigo, preco=preco, estoque=0)
         self._repository.add(product)
         return product
 
@@ -75,6 +88,7 @@ class ProductService:
         Recebe uma lista de dicionários com codigo e quantidade.
 
         *Códigos repetidos são aceitos, e o estoque é conferido pela soma das quantidades.
+        *Cada 10 unidades vendidas de um produto destaque dão 1 ponto de popularidade.
 
         Lança InvalidDataError se a lista ou algum item for inválido,
         ProductNotFoundError se algum produto não estiver cadastrado e
@@ -104,5 +118,8 @@ class ProductService:
         sale = Sale(total=sum((item.subtotal for item in sale_items), Decimal("0")), itens=sale_items)
 
         for codigo, quantidade in solicitado.items():
-            products[codigo].estoque -= quantidade
+            product = products[codigo]
+            product.estoque -= quantidade
+            if isinstance(product, FeaturedProduct):
+                product.popularidade += quantidade // UNIDADES_POR_PONTO
         return sale

@@ -11,11 +11,13 @@ from flask import Flask, jsonify, request
 
 from src.service import (
     DomainError,
+    FeaturedProduct,
     InsufficientStockError,
     InvalidDataError,
     ProductAlreadyExistsError,
     ProductNotFoundError,
     ProductService,
+    
 )
 
 # Mapeamento único: exceção de domínio -> status HTTP.
@@ -49,11 +51,16 @@ def _parse_codigo(codigo: str) -> int:
 
 def _product_to_json(product) -> dict:
     # preco sai como número no JSON (e não como texto).
-    return {
+    body = {
         "codigo": product.codigo,
         "preco": float(product.preco),
         "estoque": product.estoque,
     }
+    # Só o produto destaque expõe tipo e popularidade; o NORMAL continua igual à v1.0.
+    if isinstance(product, FeaturedProduct):
+        body["tipo"] = product.tipo
+        body["popularidade"] = product.popularidade
+    return body
 
 
 def _stock_to_json(product) -> dict:
@@ -93,7 +100,9 @@ def create_app(service: ProductService | None = None) -> Flask:
     @app.post("/loja/produto")
     def register_product():
         data = _read_json_object()
-        product = product_service.register_product(data.get("codigo"), data.get("preco"))
+        product = product_service.register_product(
+            data.get("codigo"), data.get("preco"), data.get("tipo")
+        )
         return jsonify(_product_to_json(product)), 201
 
     @app.get("/loja/produto/<codigo>/estoque")
