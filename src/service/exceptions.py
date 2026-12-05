@@ -33,10 +33,7 @@ class InsufficientStockError(DomainError):
     """O estoque do produto é menor que a quantidade solicitada."""
 
     def __init__(self, codigo, disponivel, solicitado):
-        super().__init__(
-            f"Estoque insuficiente para o produto {codigo}: "
-            f"disponível {disponivel}, solicitado {solicitado}"
-        )
+        super().__init__(f"Estoque insuficiente para o produto {codigo}")
         self.codigo = codigo
         self.disponivel = disponivel
         self.solicitado = solicitado
