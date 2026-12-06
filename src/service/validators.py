@@ -65,3 +65,16 @@ def validate_tipo(tipo) -> str:
     if not isinstance(tipo, str) or tipo not in TIPOS_ACEITOS:
         raise InvalidDataError(f"Tipo inválido: {tipo!r}. Use um de: {', '.join(TIPOS_ACEITOS)}.")
     return tipo
+
+
+def validate_taxa(taxa) -> Decimal:
+    """Aceita int, float ou Decimal maior ou igual a -100 e devolve como Decimal.
+
+    Abaixo de -100 o preço ficaria negativo. Taxa ausente ou não numérica é inválida.
+    """
+    if isinstance(taxa, bool) or not isinstance(taxa, (int, float, Decimal)):
+        raise InvalidDataError(f"Taxa inválida: {taxa!r}. Informe um número.")
+    valor = Decimal(str(taxa))
+    if not valor.is_finite() or valor < -100:
+        raise InvalidDataError(f"Taxa inválida: {taxa}. A taxa deve ser maior ou igual a -100.")
+    return valor

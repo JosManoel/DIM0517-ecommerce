@@ -130,6 +130,12 @@ def create_app(service: ProductService | None = None) -> Flask:
         sale = product_service.register_sale(data.get("itens"))
         return jsonify(_sale_to_json(sale)), 201
 
+    @app.put("/loja/produto/reajuste")
+    def adjust_prices():
+        data = _read_json_object()
+        products = product_service.adjust_imported_prices(data.get("taxa"))
+        return jsonify([_product_to_json(product) for product in products]), 200
+
     return app
 
 
