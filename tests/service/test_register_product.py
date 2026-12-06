@@ -52,12 +52,16 @@ class RegisterProductTest(unittest.TestCase):
                     self.service.register_product(invalid, Decimal("59.90"))
         self.assertEqual(self.repository.list_all(), [])
 
+    def test_accepts_zero_preco(self):
+        for codigo, zero in enumerate((0, 0.0, Decimal("0.00")), start=1):
+            product = self.service.register_product(codigo, zero)
+            self.assertEqual(product.preco, Decimal("0"))
+            self.assertEqual(product.estoque, 0)
+
     def test_raises_when_preco_is_invalid(self):
         invalid_prices = (
-            0,
             -10,
             -0.01,
-            Decimal("0"),
             Decimal("-5.00"),
             float("nan"),
             float("inf"),

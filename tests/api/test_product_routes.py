@@ -37,6 +37,14 @@ class RegisterProductRouteTest(unittest.TestCase):
 
         self.assertEqual(response.status_code, 400)
 
+    def test_zero_preco_returns_201(self):
+        response = self._register(codigo=123, preco=0)
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(
+            response.get_json(), {"codigo": 123, "preco": 0.0, "estoque": 0}
+        )
+
     def test_invalid_values_return_400(self):
         invalid_bodies = [
             {"codigo": "abc", "preco": 10.0},
@@ -45,7 +53,7 @@ class RegisterProductRouteTest(unittest.TestCase):
             {"codigo": 0, "preco": 10.0},
             {"codigo": 1, "preco": "abc"},
             {"codigo": 1, "preco": True},
-            {"codigo": 1, "preco": 0},
+            {"codigo": 1, "preco": -0.01},
             {"codigo": 1, "preco": -5},
         ]
         for body in invalid_bodies:
