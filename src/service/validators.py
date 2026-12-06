@@ -31,16 +31,16 @@ def validate_quantidade(quantidade) -> int:
 
 
 def validate_preco(preco) -> Decimal:
-    """Aceita int, float ou Decimal maior que zero e devolve como Decimal.
+    """Aceita int, float ou Decimal maior ou igual a zero e devolve como Decimal.
 
     O float passa por str() para 59.90 virar Decimal('59.9') em vez de Decimal ('59.988~').
     """
     if isinstance(preco, bool) or not isinstance(preco, (int, float, Decimal)):
         raise InvalidDataError(f"Preço inválido: {preco!r}. Informe um número.")
     valor = Decimal(str(preco))
-    if not valor.is_finite() or valor <= 0:
-        raise InvalidDataError(f"Preço inválido: {preco}. O preço deve ser maior que zero.")
-    return valor
+    if not valor.is_finite() or valor < 0:
+        raise InvalidDataError(f"Preço inválido: {preco}. O preço não pode ser negativo.")
+    return abs(valor) if valor == 0 else valor
 
 
 def validate_itens(itens) -> list[tuple[int, int]]:
