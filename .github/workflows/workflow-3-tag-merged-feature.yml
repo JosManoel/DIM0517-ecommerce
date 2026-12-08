@@ -1,0 +1,48 @@
+# Workflow 3 – Marcação da configuração integrada (aceitação do Pull Request)
+#
+# Roda quando um pull request com destino à dev é fechado com merge efetivado
+# (merged == true) e cuja branch de origem segue o padrão feature/*.
+# Cria (ou atualiza, se já existir) e publica no repositório remoto a tag
+# build-<nome-da-branch-sem-prefixo-feature/> apontando para o commit resultante
+# do merge na dev.
+
+name: "Workflow 3 - Tag Automatica"
+
+on:
+  pull_request:
+    branches:
+      - dev
+    types: [closed]
+
+permissions:
+  contents: write
+
+jobs:
+  tag-merged-feature:
+    name: Criar e publicar tag da feature integrada
+    if: >-
+      github.event.pull_request.merged == true &&
+      startsWith(github.event.pull_request.head.ref, 'feature/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Baixar o commit resultante do merge na dev
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+
+      - name: Criar e publicar tag da configuração integrada
+        env:
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+        run: |
+          BRANCH_SUFFIX="${HEAD_REF#feature/}"
+          TAG_NAME="build-${BRANCH_SUFFIX}"
+
+          echo "Branch integrada: ${HEAD_REF}"
+          echo "Commit do merge na dev: ${MERGE_SHA}"
+          echo "Tag gerada: ${TAG_NAME}"
+
+          git tag -f "${TAG_NAME}" "${MERGE_SHA}"
+          git push -f origin "refs/tags/${TAG_NAME}"

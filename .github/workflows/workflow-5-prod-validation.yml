@@ -1,0 +1,108 @@
+# Workflow 5 - Validação de Produção (Pull Request para a main)
+#
+# Roda a cada pull request com destino à main: na abertura, a cada novo
+# commit enviado ao PR e na reabertura.
+# 1. Falha imediatamente se a branch de origem não for release/* ou hotfix/*.
+# 2. Resolve as dependências, faz o build (checagem sintática) e executa os
+#    testes unitários (sem a análise estática do Workflow 4).
+# 3. Constrói a imagem Docker a partir do Dockerfile, sobe o container da API
+#    e executa todos os testes de integração da API contra o container.
+# Se qualquer etapa ou teste falhar, o workflow falha e bloqueia o merge.
+
+name: "Workflow 5 - Validação de Produção (main)"
+
+on:
+  pull_request:
+    branches:
+      - main
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  validate-prod:
+    name: Build, testes e API em container
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Verificar branch de origem (release/* ou hotfix/*)
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          echo "Branch de origem do PR: ${HEAD_REF}"
+          case "${HEAD_REF}" in
+            release/?*|hotfix/?*)
+              echo "OK: branch '${HEAD_REF}' permitida para merge na main."
+              ;;
+            *)
+              echo "::error::Pull Requests para a main só podem partir de branches release/* ou hotfix/* (recebido: '${HEAD_REF}')."
+              exit 1
+              ;;
+          esac
+
+      - name: Baixar o resultado do merge com a main
+        uses: actions/checkout@v7
+
+      - name: Mostrar o commit testado
+        run: git log -1 --pretty=format:"%h %s (pais %p)"
+
+      - name: Configurar o Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Resolver as dependências
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Build (checagem sintática)
+        # Compila todos os arquivos .py; termina com erro se algum tiver erro de sintaxe.
+        run: python -m compileall -q src tests
+
+      - name: Executar os testes unitários
+        # Sem API_BASE_URL definida, tests/integration aguarda a etapa do container.
+        run: python -m unittest discover -s tests -t . -v
+
+      - name: Construir a imagem Docker da API
+        run: docker build -t ecommerce-api:pr-${{ github.event.number }} .
+
+      - name: Subir o container da API
+        run: |
+          docker rm -f ecommerce-api-test >/dev/null 2>&1 || true
+          docker run -d --name ecommerce-api-test -p 127.0.0.1:5000:5000 ecommerce-api:pr-${{ github.event.number }}
+
+          for _ in $(seq 1 30); do
+            if curl -s -o /dev/null http://127.0.0.1:5000/loja/produto/1/estoque; then
+              echo "Container da API pronto em http://127.0.0.1:5000."
+              exit 0
+            fi
+            if ! docker ps --filter "name=^ecommerce-api-test$" --filter "status=running" --format '{{.Names}}' | grep -q '^ecommerce-api-test$'; then
+              echo "::error::O container da API encerrou inesperadamente durante a inicialização."
+              docker logs ecommerce-api-test || true
+              exit 1
+            fi
+            sleep 1
+          done
+
+          echo "::error::Tempo esgotado aguardando o container da API responder."
+          docker logs ecommerce-api-test || true
+          exit 1
+
+      - name: Executar os testes de API contra o container Docker
+        env:
+          API_BASE_URL: "http://127.0.0.1:5000"
+        run: |
+          python -c "import requests"
+          python -m unittest discover -s tests/integration -t . -v
+
+      - name: Exibir logs do container em caso de falha
+        if: failure()
+        run: docker logs ecommerce-api-test || true
+
+      - name: Encerrar e remover o container da API
+        if: always()
+        run: docker rm -f ecommerce-api-test >/dev/null 2>&1 || true

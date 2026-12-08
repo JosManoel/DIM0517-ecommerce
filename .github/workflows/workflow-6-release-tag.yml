@@ -1,0 +1,78 @@
+# Workflow 6 - Marcação Automática de Release (aceitação de Pull Request na main)
+#
+# Roda exclusivamente quando um pull request com destino à main é fechado com
+# merge efetivado (merged == true).
+# 1. Busca todas as tags remotas e identifica a maior tag rel-X.Y.Z com sort -V.
+# 2. Se nenhuma tag rel-* existir, cria rel-1.0.0.
+# 3. Caso contrário:
+#    - origem release/* -> rel-X.(Y+1).0
+#    - origem hotfix/*  -> rel-X.Y.(Z+1)
+# 4. Publica a nova tag no repositório remoto apontando para o commit resultante
+#    do merge na main.
+
+name: "Workflow 6 - Tag de Release (main)"
+
+on:
+  pull_request:
+    branches:
+      - main
+    types: [closed]
+
+permissions:
+  contents: write
+
+jobs:
+  tag-release:
+    name: Criar e publicar tag de release
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Baixar o commit resultante do merge na main
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          fetch-depth: 0
+
+      - name: Calcular e publicar tag rel-X.Y.Z
+        env:
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+        run: |
+          git fetch --tags --force origin
+
+          case "${HEAD_REF}" in
+            release/?*|hotfix/?*)
+              ;;
+            *)
+              echo "::error::Branch de origem inválida para release na main: '${HEAD_REF}' (esperado release/* ou hotfix/*)."
+              exit 1
+              ;;
+          esac
+
+          LATEST_TAG=$(git tag -l "rel-*" | grep -E '^rel-[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)
+
+          if [ -z "${LATEST_TAG}" ]; then
+            NEW_TAG="rel-1.0.0"
+          else
+            VERSION="${LATEST_TAG#rel-}"
+            IFS='.' read -r MAJOR MINOR PATCH <<< "${VERSION}"
+
+            case "${HEAD_REF}" in
+              release/?*)
+                NEW_TAG="rel-${MAJOR}.$((MINOR + 1)).0"
+                ;;
+              hotfix/?*)
+                NEW_TAG="rel-${MAJOR}.${MINOR}.$((PATCH + 1))"
+                ;;
+            esac
+          fi
+
+          echo "Branch integrada: ${HEAD_REF}"
+          echo "Commit do merge na main: ${MERGE_SHA}"
+          echo "Maior tag anterior: ${LATEST_TAG:-<nenhuma>}"
+          echo "Nova tag de release: ${NEW_TAG}"
+
+          git tag "${NEW_TAG}" "${MERGE_SHA}"
+          git push origin "refs/tags/${NEW_TAG}"
