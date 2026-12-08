@@ -140,6 +140,13 @@ class ConsultarEstoqueTest(ApiTestCase):
     def test_produto_inexistente_retorna_404(self):
         self.assertEqual(self.consultar(novo_codigo()).status_code, 404)
 
+    def test_produto_inexistente_retorna_mensagem_de_erro(self):
+        codigo = novo_codigo()
+
+        resposta = self.consultar(codigo)
+
+        self.assertEqual(resposta.json(), {"erro": f"Produto {codigo} não encontrado"})
+
     def test_codigo_invalido_retorna_400(self):
         for codigo in ["abc", "2.5"]:
             with self.subTest(codigo=codigo):
