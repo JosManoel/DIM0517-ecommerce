@@ -37,11 +37,24 @@ class _StockMovementRouteMixin:
                 self.assertEqual(self.repository.get(123).estoque, 15)
 
     def test_invalid_codigo_in_url_returns_400_and_preserves_stock(self):
-        for codigo in ("abc", "2.5", "0", "-1"):
+        self.repository.add(Product(codigo=10, preco=Decimal("1.00"), estoque=5))
+        invalid_codes = (
+            "abc",
+            "2.5",
+            "0",
+            "-1",
+            "1_0",
+            "+10",
+            "%2010",
+            "10%20",
+            "%D9%A1%D9%A0",
+        )
+        for codigo in invalid_codes:
             with self.subTest(codigo=codigo):
                 response = self.client.put(self._url(codigo), json={"quantidade": 10})
                 self.assertEqual(response.status_code, 400)
                 self.assertEqual(self.repository.get(123).estoque, 15)
+                self.assertEqual(self.repository.get(10).estoque, 5)
 
     def test_missing_or_malformed_body_returns_400_and_preserves_stock(self):
         missing = self.client.put(self._url(123))

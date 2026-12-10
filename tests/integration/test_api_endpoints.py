@@ -148,7 +148,20 @@ class ConsultarEstoqueTest(ApiTestCase):
         self.assertEqual(resposta.json(), {"erro": f"Produto {codigo} não encontrado"})
 
     def test_codigo_invalido_retorna_400(self):
-        for codigo in ["abc", "2.5"]:
+        cadastrado = str(novo_codigo())
+        self.cadastrar(int(cadastrado))
+        codigos_invalidos = [
+            "abc",
+            "2.5",
+            "0",
+            "-10",
+            f"{cadastrado[:1]}_{cadastrado[1:]}",
+            f"+{cadastrado}",
+            f"%20{cadastrado}",
+            f"{cadastrado}%20",
+            "%D9%A1%D9%A0",
+        ]
+        for codigo in codigos_invalidos:
             with self.subTest(codigo=codigo):
                 self.assertEqual(self.consultar(codigo).status_code, 400)
 
