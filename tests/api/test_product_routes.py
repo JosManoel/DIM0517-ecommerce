@@ -100,8 +100,20 @@ class GetStockRouteTest(unittest.TestCase):
 
     def test_invalid_code_returns_400(self):
         client = create_app().test_client()
+        client.post("/loja/produto", json={"codigo": 10, "preco": 1.0})
 
-        for codigo in ("abc", "2.5", "0"):
+        invalid_codes = (
+            "abc",
+            "2.5",
+            "0",
+            "-10",
+            "1_0",
+            "+10",
+            "%2010",
+            "10%20",
+            "%D9%A1%D9%A0",
+        )
+        for codigo in invalid_codes:
             with self.subTest(codigo=codigo):
                 response = client.get(f"/loja/produto/{codigo}/estoque")
                 self.assertEqual(response.status_code, 400)
