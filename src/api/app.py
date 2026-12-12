@@ -101,7 +101,7 @@ def create_app(service: ProductService | None = None) -> Flask:
     def register_product():
         data = _read_json_object()
         product = product_service.register_product(
-            data.get("codigo"), data.get("preco"), data.get("tipo")
+            data.get("codigo"), data.get("preco"), data.get("tipo"), data.get("estoque")
         )
         return jsonify(_product_to_json(product)), 201
 
