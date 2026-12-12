@@ -15,6 +15,7 @@ from ..models.sale import Sale, SaleItem
 from ..repositories.product_repository import InMemoryProductRepository
 from ..validators import (
     validate_codigo,
+    validate_estoque_inicial,
     validate_itens,
     validate_preco,
     validate_quantidade,
@@ -32,25 +33,27 @@ class ProductService:
     def __init__(self, repository: InMemoryProductRepository | None = None) -> None:
         self._repository = repository if repository is not None else InMemoryProductRepository()
 
-    def register_product(self, codigo, preco, tipo=None) -> Product:
-        """Cadastrar Produto: registra um produto novo com estoque 0.
+    def register_product(self, codigo, preco, tipo=None, estoque=None) -> Product:
+        """Cadastrar Produto: registra um produto novo.
 
         O tipo é opcional: sem ele, o produto é NORMAL. O DESTAQUE começa com
         10 pontos de popularidade. O IMPORTADO tem os mesmos atributos do NORMAL.
+        O estoque inicial também é opcional: sem ele, o produto começa com estoque 0.
 
-        Lança InvalidDataError se o código, o preço ou o tipo forem inválidos e
+        Lança InvalidDataError se o código, o preço, o tipo ou o estoque forem inválidos e
         ProductAlreadyExistsError se o código já estiver cadastrado.
         Nos dois casos, nada é alterado.
         """
         codigo = validate_codigo(codigo)
         preco = validate_preco(preco)
         tipo = validate_tipo(tipo)
+        estoque = validate_estoque_inicial(estoque)
         if tipo == TIPO_DESTAQUE:
-            product = FeaturedProduct(codigo=codigo, preco=preco, estoque=0)
+            product = FeaturedProduct(codigo=codigo, preco=preco, estoque=estoque)
         elif tipo == TIPO_IMPORTADO:
-            product = ImportedProduct(codigo=codigo, preco=preco, estoque=0)
+            product = ImportedProduct(codigo=codigo, preco=preco, estoque=estoque)
         else:
-            product = Product(codigo=codigo, preco=preco, estoque=0)
+            product = Product(codigo=codigo, preco=preco, estoque=estoque)
         self._repository.add(product)
         return product
 

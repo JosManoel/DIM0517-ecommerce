@@ -30,6 +30,17 @@ def validate_quantidade(quantidade) -> int:
     return _validate_positive_int(quantidade, "Quantidade inválida", "A quantidade")
 
 
+def validate_estoque_inicial(estoque) -> int:
+    """Aceita inteiro maior ou igual a zero. Sem estoque (None), o produto começa com 0."""
+    if estoque is None:
+        return 0
+    if isinstance(estoque, bool) or not isinstance(estoque, int):
+        raise InvalidDataError(f"Estoque inválido: {estoque!r}. Informe um número inteiro.")
+    if estoque < 0:
+        raise InvalidDataError(f"Estoque inválido: {estoque}. O estoque inicial não pode ser negativo.")
+    return estoque
+
+
 def validate_preco(preco) -> Decimal:
     """Aceita int, float ou Decimal maior ou igual a zero e devolve como Decimal.
 
