@@ -38,10 +38,11 @@ def _read_json_object() -> dict:
 
 
 def _parse_codigo(codigo: str) -> int:
-    """Converte o código da URL para inteiro.
+    """Converte o código da URL para inteiro (apenas dígitos ASCII, com '-' opcional).
 
     Com <int:codigo> na rota, o Flask responderia 404 em vez de 400
-    quando o código não fosse numérico.
+    quando o código não fosse numérico. Já int() puro aceitaria '_', '+',
+    espaços e algarismos Unicode não ASCII.
     """
     digits = codigo.removeprefix("-")
     if not digits or not (digits.isascii() and digits.isdigit()):
